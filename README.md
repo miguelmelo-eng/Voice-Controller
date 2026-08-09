@@ -1,56 +1,148 @@
-# Voice Controller V1
+# Voice Controller V2
 
-Projeto experimental desenvolvido para a FECETEC com o objetivo de melhorar o reconhecimento de comandos de voz em ambientes com ruído.
+Projeto experimental desenvolvido para a FECETEC com o objetivo de melhorar o reconhecimento de voz em ambientes com ruído.
 
-## Objetivo da V1
+## Objetivo
 
-Nesta versão, o sistema deve apenas:
+O sistema captura áudio, detecta fala, transcreve em português e utiliza a webcam para verificar movimento da boca do usuário.
 
-1. Capturar áudio do microfone.
-2. Detectar quando o usuário começa e termina de falar.
-3. Reduzir ruídos do áudio.
-4. Converter a fala para texto.
-5. Mostrar o texto no terminal.
-6. Salvar cada transcrição em `transcricao.txt`.
-
-Ainda não executar comandos do Windows e não utilizar câmera.
+Nesta versão também será adicionada uma interface mínima para ligar e desligar o sistema.
 
 ## Fluxo
 
 ```text
-Microfone
-   ↓
-VAD
-   ↓
-Redução de ruído
-   ↓
-faster-whisper
-   ↓
-Transcrição
-   ↓
-transcricao.txt
+            USUÁRIO
+              │
+       ┌──────┴──────┐
+       ↓             ↓
+   MICROFONE       CÂMERA
+       │             │
+      VAD        detectar rosto
+       │             │
+       │         detectar boca
+       │             │
+       │       movimento labial?
+       │             │
+       └──────┬──────┘
+              ↓
+       validar fala
+              ↓
+      faster-whisper
+              ↓
+        transcrição
+              ↓
+      transcricao.txt
 ```
+
+## V1 concluída
+
+A V1 implementa:
+
+* captura do microfone;
+* Silero VAD;
+* detecção de início e fim da fala;
+* transcrição com faster-whisper;
+* português;
+* salvamento em `transcricao.txt`;
+* áudio mono 16 kHz;
+* tratamento básico de erros.
+
+## Objetivo da V2
+
+Adicionar:
+
+* webcam;
+* detecção facial;
+* localização da região da boca;
+* detecção de movimento labial;
+* integração entre áudio e câmera;
+* pequena interface para ativar/desativar o microfone.
+
+A câmera NÃO precisa interpretar palavras pela boca.
+
+Ela deve apenas ajudar a responder:
+
+```text
+Existe voz no microfone?
++
+A boca da pessoa está se movimentando?
+```
+
+Se ambos forem verdadeiros, a fala ganha maior confiança para ser processada.
+
+## Interface
+
+Criar uma interface pequena e discreta.
+
+Visual aproximado:
+
+```text
+┌──────────────────────┐
+│   Voice Controller   │
+│                      │
+│          ●           │
+│                      │
+│     Microfone ON     │
+└──────────────────────┘
+```
+
+A bolinha funciona como botão.
+
+Estados:
+
+```text
+● Microfone desligado
+● Microfone ligado
+```
+
+Ao clicar:
+
+```text
+DESLIGADO → LIGADO
+LIGADO → DESLIGADO
+```
+
+Quando desligado:
+
+* não capturar áudio;
+* não utilizar câmera;
+* não executar processamento.
+
+Quando ligado:
+
+* iniciar microfone;
+* iniciar câmera;
+* iniciar detecção.
+
+A interface NÃO deve mostrar a imagem da câmera.
 
 ## Tecnologias
 
 * Python
 * faster-whisper
 * Silero VAD
-* RNNoise ou alternativa local de redução de ruído
+* OpenCV
+* MediaPipe ou alternativa adequada para landmarks faciais
+* Tkinter ou CustomTkinter para interface
 
-Priorizar bibliotecas gratuitas, locais e compatíveis com Windows.
+Priorizar funcionamento local, gratuito e compatível com Windows.
 
 ## Estrutura
 
 ```text
-voice-controller-v1/
+voice-controller/
+│
 ├── src/
 │   ├── __init__.py
+│   ├── main.py
 │   ├── audio_capture.py
 │   ├── noise_reduction.py
 │   ├── vad.py
 │   ├── transcription.py
-│   └── main.py
+│   ├── camera.py
+│   ├── lip_detection.py
+│   └── interface.py
+│
 ├── recordings/
 ├── transcricao.txt
 ├── requirements.txt
@@ -58,144 +150,170 @@ voice-controller-v1/
 └── README.md
 ```
 
-## Responsabilidades
+## camera.py
 
-`audio_capture.py`
+Responsável por:
 
-* Captura do microfone.
+* abrir webcam;
+* capturar frames;
+* liberar a câmera corretamente;
+* fornecer frames para análise.
 
-`vad.py`
+A câmera deve funcionar em segundo plano.
 
-* Detectar início e fim da fala.
-* Preferência por Silero VAD.
+Não mostrar janela do OpenCV.
 
-`noise_reduction.py`
+## lip_detection.py
 
-* Reduzir ruídos antes da transcrição.
-* Usar RNNoise ou alternativa compatível caso seja mais estável.
+Responsável por:
 
-`transcription.py`
+* detectar rosto;
+* localizar boca/lábios;
+* acompanhar landmarks;
+* calcular movimento dos lábios;
+* retornar algo simples:
 
-* Carregar e utilizar faster-whisper.
-* Priorizar português brasileiro.
-
-`main.py`
-
-* Integrar todos os módulos.
-* Controlar o fluxo principal.
-
-## Funcionamento esperado
-
-Ao iniciar:
-
-```text
-[STATUS] Sistema iniciado
-[STATUS] Aguardando voz...
+```python
+True
 ```
 
-Quando alguém falar:
+quando houver movimento compatível com fala.
+
+Ou:
+
+```python
+False
+```
+
+quando a boca estiver parada.
+
+Não realizar leitura labial nesta versão.
+
+## Validação audiovisual
+
+O sistema deve combinar:
 
 ```text
-[OUVINDO] ...
-[PROCESSANDO] ...
+VAD = voz detectada
+LIPS = boca movimentando
+```
+
+Exemplo:
+
+```text
+VAD=True
+LIPS=True
+
+→ processar fala
+```
+
+```text
+VAD=True
+LIPS=False
+
+→ provável voz externa
+```
+
+Inicialmente não bloquear completamente a transcrição quando `LIPS=False`.
+
+Mostrar apenas:
+
+```text
+[AV] Fala confirmada visualmente
+```
+
+ou:
+
+```text
+[AV] Voz detectada sem confirmação visual
+```
+
+Isso permitirá testar a confiabilidade antes de tornar a câmera obrigatória.
+
+## Terminal
+
+Exemplo:
+
+```text
+[STATUS] Sistema ligado
+[CAMERA] Webcam iniciada
+[STATUS] Aguardando voz...
+
+[OUVINDO]
+[CAMERA] Movimento labial detectado
+[AV] Fala confirmada visualmente
+[PROCESSANDO]
 [TRANSCRIÇÃO] abrir o explorer
 ```
 
-Depois voltar para:
+## Transcrição
+
+Continuar adicionando as falas ao:
 
 ```text
-[STATUS] Aguardando voz...
+transcricao.txt
 ```
-
-## Arquivo de transcrição
-
-Cada fala deve ser adicionada em uma nova linha de `transcricao.txt`.
-
-Nunca apagar as transcrições anteriores.
 
 Exemplo:
 
 ```text
 [19:30:12] abrir o explorer
 [19:30:20] abrir o google chrome
-[19:30:28] aumentar o volume
 ```
+
+Não sobrescrever conteúdo anterior.
 
 ## Requisitos
 
-* Rodar no Windows.
+* Windows.
 * Funcionamento local.
-* Não utilizar APIs pagas.
-* Baixo consumo de CPU e RAM.
-* Detectar períodos de silêncio.
-* Não transcrever áudio vazio.
-* Tratar erro de microfone.
-* Tratar erro ao carregar modelos.
-* Tratar falhas de transcrição.
-* Remover gravações temporárias depois do processamento.
-* Evitar dependências desnecessárias.
+* Sem APIs pagas.
+* Webcam oculta.
+* Interface pequena.
+* Baixo consumo de CPU.
+* Não processar câmera em resolução desnecessariamente alta.
+* Não analisar todos os frames se não for necessário.
+* Liberar microfone e webcam ao desligar.
+* Encerrar corretamente ao fechar o programa.
+* Tratar ausência de webcam.
+* O áudio deve continuar funcionando mesmo se a webcam falhar.
+
+## Performance
+
+Priorizar desempenho.
+
+A câmera pode trabalhar, por exemplo, em resolução reduzida e FPS limitado.
+
+A análise facial não precisa ocorrer em todos os frames.
+
+Evitar deixar Whisper, câmera e detecção facial consumindo CPU sem necessidade.
+
+## Privacidade
+
+A câmera é utilizada somente localmente para detectar movimento facial.
+
+Não:
+
+* salvar imagens;
+* salvar vídeos;
+* transmitir webcam;
+* enviar imagens para serviços externos.
 
 ## Execução
-
-O programa deve ser executado com:
 
 ```bash
 python -m src.main
 ```
 
-## Ambiente virtual
-
-Criar:
-
-```bash
-python -m venv venv
-```
-
-Ativar no CMD:
-
-```bash
-venv\Scripts\activate
-```
-
-Instalar dependências:
-
-```bash
-pip install -r requirements.txt
-```
-
-## .gitignore
-
-Ignorar:
-
-```text
-venv/
-__pycache__/
-*.pyc
-recordings/*
-```
-
-## Prioridades
-
-A prioridade é criar uma solução simples, funcional e estável.
-
-Não adicionar:
-
-* Interface gráfica.
-* Câmera.
-* Reconhecimento facial.
-* Leitura labial.
-* Execução de comandos do Windows.
-* Funções que não pertencem à V1.
-
 ## Futuro
 
-Depois que a V1 estiver funcionando serão estudados:
+Versões futuras poderão implementar:
 
-* separação de vozes;
 * identificação do usuário pela voz;
-* câmera;
-* detecção de movimento labial;
-* fusão entre áudio e vídeo;
-* execução de comandos no computador.
+* identificação facial;
+* separação de falantes;
+* leitura labial real;
+* fusão audiovisual mais avançada;
+* execução de comandos do Windows.
 
-Esses recursos NÃO fazem parte da V1.
+Esses recursos NÃO fazem parte da V2.
