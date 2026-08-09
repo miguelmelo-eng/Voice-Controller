@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from .config import WHISPER_INITIAL_PROMPT
+
 
 class TranscriptionError(RuntimeError):
     """Erro ao carregar o modelo ou transcrever áudio."""
@@ -35,7 +37,7 @@ class Transcriber:
                 beam_size=5,
                 vad_filter=False,
                 condition_on_previous_text=False,
-                initial_prompt="Transcrição em português brasileiro de comandos curtos.",
+                initial_prompt=WHISPER_INITIAL_PROMPT,
             )
             return " ".join(segment.text.strip() for segment in segments).strip()
         except Exception as error:

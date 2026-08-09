@@ -48,9 +48,12 @@ class BackgroundCamera:
 
     def _capture_loop(self) -> None:
         interval = 1 / self.fps
-        while not self._stop_event.is_set() and self._capture is not None:
+        while not self._stop_event.is_set():
+            capture = self._capture
+            if capture is None:
+                break
             started = time.monotonic()
-            ok, frame = self._capture.read()
+            ok, frame = capture.read()
             if ok:
                 with self._lock:
                     self._frame = frame
@@ -65,11 +68,13 @@ class BackgroundCamera:
 
     def close(self) -> None:
         self._stop_event.set()
+        # Em Windows, liberar o VideoCapture primeiro ajuda a destravar um read().
+        capture = self._capture
+        self._capture = None
+        if capture is not None:
+            capture.release()
         if self._thread is not None and self._thread is not threading.current_thread():
             self._thread.join(timeout=1.5)
         self._thread = None
-        if self._capture is not None:
-            self._capture.release()
-            self._capture = None
         with self._lock:
             self._frame = None
